@@ -591,7 +591,7 @@ export class SubscriptionService {
    * @returns the context object.
    */
   requestContext(_channel) {
-    return { config: this.config }
+    return { config: this.config, logger: this.ctx.logger }
   }
 
   /**

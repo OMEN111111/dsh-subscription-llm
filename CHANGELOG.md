@@ -1,5 +1,15 @@
 # 更新日志
 
+## 0.4.5
+
+### 修复与优化
+
+- **ACP 模型目录改为以 `session/new` 实际返回的 `models` / `configOptions` 为准**：不再用默认 profile 的 `agy models` 结果做模型发现，避免发现、probe、正式推理使用不同认证环境。
+- **session 复用修复**：DSH 每轮动态系统提示变化不再强制关闭并重建 ACP session；只有历史回退/压缩等真实会话不连续时才重建，减少额外 `session/new` 和请求压力。
+- `model` / `thought_level` 只使用当前 ACP session 公布的选项值，未确认的 fallback 模型会被拒绝。
+- probe 使用模型默认思考等级，并明确通过 `session/prompt` 执行真实推理。
+- 保留脱敏 ACP 错误诊断字段（`status`、`quotaMetric`、`quotaId`、`retryDelay`、`requestId` 等），并把 `RESOURCE_EXHAUSTED`/429 映射为独立 `QUOTA` 失败码，不再混同 `SERVER`。
+
 ## 0.4.4
 
 ### 修复

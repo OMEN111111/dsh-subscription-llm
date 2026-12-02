@@ -56,11 +56,18 @@ function withAccountChooser(raw) {
 /** Turn one ACP error into a harness failure. */
 function failureOf(error) {
   const code = String(error?.code ?? '')
-  if (code === 'INVALID_CREDENTIAL') return { message: String(error?.message ?? error), code: 'INVALID_CREDENTIAL' }
-  if (code === 'ABORTED') return { message: 'aborted', code: 'ABORTED' }
-  if (code === 'STREAM_CLOSED') return { message: String(error?.message ?? error), code: 'STREAM_CLOSED' }
-  if (code === 'TRANSPORT' || code === 'TIMEOUT') return { message: String(error?.message ?? error), code: 'TRANSPORT' }
-  return { message: String(error?.message ?? error), code: 'SERVER' }
+  const diagnostics = error?.diagnostics !== null && typeof error?.diagnostics === 'object'
+    ? error.diagnostics
+    : undefined
+  const withDiagnostics = failure => diagnostics === undefined || Object.keys(diagnostics).length === 0
+    ? failure
+    : { ...failure, diagnostics }
+  if (code === 'INVALID_CREDENTIAL') return withDiagnostics({ message: String(error?.message ?? error), code: 'INVALID_CREDENTIAL' })
+  if (code === 'ABORTED') return withDiagnostics({ message: 'aborted', code: 'ABORTED' })
+  if (code === 'STREAM_CLOSED') return withDiagnostics({ message: String(error?.message ?? error), code: 'STREAM_CLOSED' })
+  if (code === 'TRANSPORT' || code === 'TIMEOUT') return withDiagnostics({ message: String(error?.message ?? error), code: 'TRANSPORT' })
+  if (code === 'QUOTA') return withDiagnostics({ message: String(error?.message ?? error), code: 'QUOTA' })
+  return withDiagnostics({ message: String(error?.message ?? error), code: 'SERVER' })
 }
 
 export default {
@@ -178,7 +185,7 @@ export default {
       yield { type: 'finish', reason: { kind: 'stop' } }
       return
     }
-    const transport = transportFor(credential)
+    const transport = transportFor(credential, context.logger)
     const requested = String(options.model ?? '')
     const suffix = /-(low|medium|high|xhigh)$/u.exec(requested)
     const model = modelSpec(requested) === undefined && suffix !== null && modelSpec(requested.slice(0, -suffix[0].length)) !== undefined
@@ -191,7 +198,7 @@ export default {
       for await (const event of transport.stream(model === options.model ? options : { ...options, model }, {
         images: context.images,
         system: instructionText(options),
-        wireEffort: context.wireEffort ?? (suffix === null ? undefined : suffix[1]),
+        wireEffort: context.wireEffort ?? (suffix === null ? options.reasoningEffort : suffix[1]),
       })) {
         if (event.type === 'text') {
           if (text === undefined) {

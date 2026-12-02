@@ -119,7 +119,7 @@ Antigravity 渠道不再使用插件内置的 OAuth 客户端，也不再需要 
 
 ## 测试
 
-仓库带有 77 项单元/集成测试，覆盖三条线路的流解析与请求体构造、ACP 模型目录与用量映射、no-tools 辅助 agent、会话标题本地生成、图片序列化、令牌轮换、路由同步、超时结算、目录覆盖与可见性、检测结果分类：
+仓库带有 78 项单元/集成测试，覆盖三条线路的流解析与请求体构造、ACP 配置选项与错误诊断、模型目录与用量映射、no-tools 辅助 agent、会话标题本地生成、图片序列化、令牌轮换、路由同步、超时结算、目录覆盖与可见性、检测结果分类：
 
 ```bash
 npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs test/antigravity.test.mjs ...
@@ -136,6 +136,7 @@ npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs
 
 ## 版本
 
+- **v0.4.5**：ACP 模型目录以实际 `session/new` 配置为准，修复 session 重建与模型探测不一致；补充脱敏 429/QUOTA 诊断。
 - **v0.4.4**：账号邮箱识别兼容官方 CLI 的两种登录日志格式，登录后更可靠地显示实际账号。
 - **v0.4.3**：Antigravity 登录改为官方 `agy acp --login`，强制 Google 账号选择并显示实际账号邮箱；ACP 调用账号身份可见可控。
 - **v0.4.2**：降低 Antigravity 429 风险——会话标题本地生成，不再额外发起 ACP 请求；同一账号的 ACP 模型轮次串行执行。

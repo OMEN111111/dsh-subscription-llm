@@ -28,11 +28,13 @@ export async function probeModel(request) {
     if (signal !== undefined) signal.removeEventListener('abort', forward)
   }
   try {
+    const info = channel.modelInfo?.(modelId)
     const options = {
       provider: channel.route,
       model: modelId,
       messages: [{ role: 'user', content: [{ type: 'text', text: 'ping' }] }],
       maxTokens: 16,
+      ...info?.reasoning?.defaultEffort === undefined ? {} : { reasoningEffort: info.reasoning.defaultEffort },
     }
     // Agent-native channels expose their own stream; probe it the same way the
     // adapter does instead of requiring an HTTP request builder.

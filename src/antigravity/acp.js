@@ -5,12 +5,12 @@
  * process per CLI profile and maps a DSH session onto one ACP session, so the
  * model keeps its own context while DSH remains the only agent loop.
  */
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 import { blockText, conversation } from '../convert.js'
-import { AGENT_NAME, ensureAgentProfile, listCliModels, modelSpec } from './cli.js'
+import { AGENT_NAME, catalogFromRows, ensureAgentProfile } from './cli.js'
 
 /** ACP errors carry a stable code for the adapter's failure mapping. */
 export class AcpError extends Error {
@@ -19,11 +19,13 @@ export class AcpError extends Error {
    * @param code - stable transport code.
    * @param data - optional JSON-RPC data.
    */
-  constructor(message, code = 'ACP_ERROR', data = undefined) {
+  constructor(message, code = 'ACP_ERROR', data = undefined, raw = undefined) {
     super(message)
     this.name = 'AcpError'
     this.code = code
     this.data = data
+    this.raw = raw
+    this.diagnostics = diagnosticFields(raw === undefined ? data : { ...raw, data })
   }
 }
 
@@ -155,7 +157,13 @@ class AcpProcess {
       this.pending.delete(message.id)
       if (message.error !== undefined) {
         const error = message.error
-        waiter.reject(new AcpError(String(error.message ?? 'ACP request failed'), acpErrorCode(error), error.data))
+        const acpError = new AcpError(String(error.message ?? 'ACP request failed'), acpErrorCode(error), error.data, error)
+        this.logger?.warn?.('subscription-channels: ACP error %s', JSON.stringify({
+          code: acpError.code,
+          message: String(error.message ?? '').slice(0, 400),
+          diagnostics: acpError.diagnostics,
+        }))
+        waiter.reject(acpError)
       } else {
         waiter.resolve(message.result)
       }
@@ -336,14 +344,37 @@ function acpErrorCode(error) {
   const code = Number(error?.code)
   if (code === -32000) return 'INVALID_CREDENTIAL'
   const message = String(error?.message ?? '')
+  if (/resource[_ ]?exhausted|quota|429/iu.test(message)) return 'QUOTA'
   if (/auth|sign.?in|credential|keyring/iu.test(message)) return 'INVALID_CREDENTIAL'
   if (/cancel|abort/iu.test(message)) return 'ABORTED'
   return 'ACP_ERROR'
 }
 
-/** Stable hash used to notice a changed system prompt. */
-function hashText(text) {
-  return createHash('sha256').update(String(text ?? '')).digest('hex')
+/**
+ * Keep only non-secret diagnostic fields from an ACP/JSON-RPC error. Prompts,
+ * completions, tokens, and credentials never enter this projection.
+ * @param error - raw JSON-RPC error or data.
+ * @returns a small safe object.
+ */
+function diagnosticFields(error) {
+  const out = {}
+  const wanted = new Set(['status', 'code', 'quotaMetric', 'quotaId', 'retryDelay', 'requestId', 'reason', 'type', '@type', 'message'])
+  const visit = (value, depth) => {
+    if (value === null || typeof value !== 'object' || depth > 3) return
+    if (Array.isArray(value)) {
+      for (const entry of value.slice(0, 8)) visit(entry, depth + 1)
+      return
+    }
+    for (const [key, entry] of Object.entries(value)) {
+      if (wanted.has(key) && (typeof entry === 'string' || typeof entry === 'number' || typeof entry === 'boolean')) {
+        if (out[key] === undefined) out[key] = entry
+      } else if (key === 'details' || key === 'error' || key === 'data') {
+        visit(entry, depth + 1)
+      }
+    }
+  }
+  visit(error, 0)
+  return out
 }
 
 /**
@@ -461,9 +492,23 @@ export class AntigravityAcpTransport {
     return await this.process.authenticate(signal)
   }
 
-  /** Ask the official CLI for the account's model catalog. */
+  /**
+   * Ask ACP for the account's model catalog. This intentionally uses the same
+   * `--gemini-dir` profile as inference; `agy models` from a shell may resolve a
+   * different default profile and therefore a different account.
+   */
   async listModels(signal) {
-    return await listCliModels(this.cliPath, this.geminiDir, signal)
+    const session = await this.process.newSession({ cwd: this.cwd, system: '', signal })
+    try {
+      const available = session?.models?.availableModels
+      if (!Array.isArray(available) || available.length === 0) throw new AcpError('ACP session returned no models', 'SERVER')
+      return catalogFromRows(available.map(model => ({
+        slug: String(model.modelId ?? model.id ?? ''),
+        name: String(model.name ?? model.modelId ?? model.id ?? ''),
+      })).filter(model => model.slug.length > 0))
+    } finally {
+      await this.process.closeSession(session.sessionId)
+    }
   }
 
   /**
@@ -486,13 +531,13 @@ export class AntigravityAcpTransport {
       ? options.sessionId
       : `ephemeral:${randomUUID()}`
     const system = typeof context.system === 'string' ? context.system : ''
-    const systemHash = hashText(system)
     const messages = conversation(options)
     const users = messages.filter(message => message.role === 'user')
     let state = this.sessions.get(sessionKey)
-    // A changed system prompt or a rewound/compacted history needs a fresh ACP
-    // session; the existing history is replayed into it below.
-    if (state !== undefined && (state.systemHash !== systemHash || users.length < state.userCount)) {
+    // A rewound/compacted history needs a fresh ACP session; the existing
+    // history is replayed into it below. The DSH system prompt carries changing
+    // runtime context between turns, so it must not tear down a healthy session.
+    if (state !== undefined && users.length < state.userCount) {
       await this.process.closeSession(state.sessionId)
       this.sessions.delete(sessionKey)
       state = undefined
@@ -501,7 +546,7 @@ export class AntigravityAcpTransport {
       const created = await this.process.newSession({ cwd: this.cwd, system, signal: options.signal })
       state = {
         sessionId: created.sessionId,
-        systemHash,
+        configOptions: Array.isArray(created.configOptions) ? created.configOptions : [],
         model: undefined,
         effort: undefined,
         userCount: 0,
@@ -545,15 +590,25 @@ export class AntigravityAcpTransport {
   /** Set the ACP session's model and reasoning level when they changed. */
   async configure(state, model, effort, signal) {
     if (typeof model !== 'string' || model.length === 0) return
+    const options = Array.isArray(state.configOptions) ? state.configOptions : []
+    const modelOption = options.find(option => option.id === 'model')
+    if (modelOption?.options?.length > 0 && !modelOption.options.some(option => option.value === model)) {
+      throw new AcpError(`ACP session does not offer model "${model}"`, 'INVALID_MODEL')
+    }
     if (state.model !== model) {
-      await this.process.setConfig(state.sessionId, 'model', model, signal)
+      const changed = await this.process.setConfig(state.sessionId, 'model', model, signal)
+      if (Array.isArray(changed?.configOptions)) state.configOptions = changed.configOptions
       state.model = model
     }
-    const spec = modelSpec(model)
-    const supported = spec?.efforts?.some(candidate => candidate.id === effort) === true
-    if (typeof effort === 'string' && effort.length > 0 && (spec === undefined || supported)) {
+    const effortOption = state.configOptions?.find(option => option.id === 'thought_level')
+    const effortValues = effortOption?.options?.map(option => option.value)
+    if (typeof effort === 'string' && effort.length > 0) {
+      if (Array.isArray(effortValues) && effortValues.length > 0 && !effortValues.includes(effort)) {
+        throw new AcpError(`ACP session does not offer thought_level "${effort}"`, 'INVALID_MODEL')
+      }
       if (state.effort !== effort) {
-        await this.process.setConfig(state.sessionId, 'thought_level', effort, signal)
+        const changed = await this.process.setConfig(state.sessionId, 'thought_level', effort, signal)
+        if (Array.isArray(changed?.configOptions)) state.configOptions = changed.configOptions
         state.effort = effort
       }
     }
@@ -577,7 +632,7 @@ const transports = new Map()
  * @param credential - stored ACP credential.
  * @returns the transport.
  */
-export function transportFor(credential) {
+export function transportFor(credential, logger = undefined) {
   const key = `${credential.cliPath ?? ''}\u0000${credential.geminiDir ?? ''}`
   let transport = transports.get(key)
   if (transport === undefined) {
@@ -585,8 +640,12 @@ export function transportFor(credential) {
       cliPath: credential.cliPath,
       geminiDir: credential.geminiDir,
       cwd: credential.geminiDir,
+      logger,
     })
     transports.set(key, transport)
+  } else if (logger !== undefined) {
+    transport.logger = logger
+    transport.process.logger = logger
   }
   return transport
 }

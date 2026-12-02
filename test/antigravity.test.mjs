@@ -15,7 +15,7 @@ import {
   parseModelOutput,
   splitModelSlug,
 } from '../src/antigravity/cli.js'
-import { finishReason, mapUsage } from '../src/antigravity/acp.js'
+import { AcpError, finishReason, mapUsage } from '../src/antigravity/acp.js'
 import { normalizeConfig } from '../src/config.js'
 
 test('antigravity: agy models output ignores diagnostics and keeps tab rows', () => {
@@ -70,6 +70,20 @@ test('antigravity: session-title requests are answered locally without ACP', asy
   }
   assert.equal(chunks.filter(chunk => chunk.type === 'text-delta').map(chunk => chunk.text).join(''), 'Explain the deployment plan')
   assert.deepEqual(chunks.at(-1).reason, { kind: 'stop' })
+})
+
+test('antigravity: ACP errors preserve safe quota diagnostics', () => {
+  const error = new AcpError('Resource has been exhausted', 'QUOTA', {
+    details: [
+      { quotaMetric: 'generate_content_free_tier_requests', quotaId: 'quota-1', retryDelay: '4s' },
+    ],
+    requestId: 'req-123',
+  }, { code: -32603, message: 'Resource has been exhausted' })
+  assert.equal(error.code, 'QUOTA')
+  assert.equal(error.diagnostics.quotaMetric, 'generate_content_free_tier_requests')
+  assert.equal(error.diagnostics.quotaId, 'quota-1')
+  assert.equal(error.diagnostics.retryDelay, '4s')
+  assert.equal(error.diagnostics.requestId, 'req-123')
 })
 
 test('antigravity: ACP usage keeps cached reads separate from fresh input', () => {
