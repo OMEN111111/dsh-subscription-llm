@@ -1,5 +1,12 @@
 # 更新日志
 
+## 0.4.6
+
+### 修复
+
+- Antigravity ACP 进程改用用户默认的 `~/.gemini` 官方 CLI profile，不再用 `--gemini-dir` 创建独立插件 profile；`dsh-chat` no-tools agent 改放在插件工作目录的 `.agents/agents/`，避免登录账号、模型发现和正式推理落在不同 profile。
+- 此项修复针对“卡片显示的账号/订阅与实际 429 不一致”的根因；默认 profile 中已有可用的 Google AI Pro 账号会直接复用。
+
 ## 0.4.5
 
 ### 修复与优化

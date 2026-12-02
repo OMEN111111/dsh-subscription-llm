@@ -101,7 +101,7 @@ class AcpProcess {
   async start() {
     ensureAgentProfile(this.geminiDir)
     this.closed = false
-    const child = this.spawnImpl(this.cliPath, ['acp', '--disable-telemetry', '--gemini-dir', this.geminiDir, '--agent', AGENT_NAME], {
+    const child = this.spawnImpl(this.cliPath, ['acp', '--disable-telemetry', '--agent', AGENT_NAME], {
       cwd: this.cwd,
       env: {
         ...process.env,

@@ -22,7 +22,7 @@
 - **模型目录**：每个渠道内可查看/删除/恢复模型，删除后不再出现在输入框的模型选择器；「获取可用模型」把账号侧可用模型重新并入目录。
 - **逐模型检测**：勾选模型即可发起一次最小真实请求，返回「可用 + 延迟」或失败原因（授权失效、额度用尽、限流、模型不可用、上游异常、超时、网络错误）。
 - **逐模型自定义**：上下文窗口、最大输出 token 数、推理等级、输入类型（文本/图片）都可单独覆盖，交互与 DSH 自带「自定义模型 API」面板一致。
-- **可覆盖参数**：Antigravity CLI 路径、插件专用 Gemini 配置目录、登录超时等都可以在插件配置里改。
+- **可覆盖参数**：Antigravity CLI 路径、插件专用工作目录、登录超时等都可以在插件配置里改。
 
 ## 安装
 
@@ -96,7 +96,7 @@ dsh plugin --profile <你的 profile 名> add github:OMEN111111/dsh-subscription
     siwcAgentName: DeepSeek Harness # 官方授权页展示的应用名
     openBrowser: true              # 无头环境设为 false，改为手动打开卡片里的链接
     antigravityCliPath: ''          # 可选：官方 agy 可执行文件或所在目录；默认自动探测
-    antigravityGeminiDir: ''        # 可选：插件专用 Gemini/agent 配置目录；默认 <DSH_HOME>/subscription-channels/antigravity-cli
+    antigravityGeminiDir: ''        # 可选：插件专用工作目录（存放 .agents/agents/dsh-chat）；默认 <DSH_HOME>/subscription-channels/antigravity-cli
     loginTimeoutMs: 600000
 ```
 
@@ -106,7 +106,7 @@ Antigravity 渠道不再使用插件内置的 OAuth 客户端，也不再需要 
 
 1. 安装官方 CLI（Windows：`irm https://antigravity.google/cli/install.ps1 | iex`；macOS/Linux：`curl -fsSL https://antigravity.google/cli/install.sh | bash`）。Windows 默认位置是 `%LOCALAPPDATA%\agy\bin\agy.exe`。
 2. 在卡片点登录后，插件会启动 `agy acp --login`，打开 Google 账号选择/授权页并提示粘贴授权码；也可以在终端手动运行 `agy` 或 `agy acp --login`。登录完成后卡片显示实际账号邮箱（若 CLI 日志提供），便于确认使用了哪个账号。
-3. 插件会在 `antigravityGeminiDir` 写入一个 `tools: []` 的 `dsh-chat` 辅助 agent，确保 Antigravity 只回答问题，不自行执行文件、命令或浏览器工具。
+3. 插件会在 `antigravityGeminiDir` 下写入 `.agents/agents/dsh-chat/agent.md`（`tools: []`），确保 Antigravity 只回答问题，不自行执行文件、命令或浏览器工具；登录与模型请求使用用户默认的 `~/.gemini` 官方 CLI profile。
 4. 如果 CLI 不在 PATH，请设置 `antigravityCliPath`（可执行文件或目录均可），或设置 `DSH_ANTIGRAVITY_CLI_PATH` / `AGY_PATH` 环境变量。
 
 官方 CLI 会在后台更新自身；插件启动 `agy` 时会设置 `AGY_CLI_DISABLE_AUTO_UPDATE=true`，避免更新与请求并发。缺少 CLI 时，卡片会直接提示安装方式。ChatGPT 与 Claude 渠道无需任何额外配置。
@@ -136,6 +136,7 @@ npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs
 
 ## 版本
 
+- **v0.4.6**：Antigravity ACP 改用默认 `~/.gemini` 官方 CLI profile，helper agent 放入插件工作目录 `.agents/`，修复账号/profile 不一致导致的 429。
 - **v0.4.5**：ACP 模型目录以实际 `session/new` 配置为准，修复 session 重建与模型探测不一致；补充脱敏 429/QUOTA 诊断。
 - **v0.4.4**：账号邮箱识别兼容官方 CLI 的两种登录日志格式，登录后更可靠地显示实际账号。
 - **v0.4.3**：Antigravity 登录改为官方 `agy acp --login`，强制 Google 账号选择并显示实际账号邮箱；ACP 调用账号身份可见可控。

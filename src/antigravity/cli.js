@@ -200,15 +200,20 @@ export async function locateCli(config = {}) {
 }
 
 /**
- * Write the no-tools helper agent into the plugin-owned Gemini config.
+ * Write the no-tools helper agent into the plugin-owned workspace.
+ *
+ * The ACP process uses the user's normal `~/.gemini` CLI profile for auth and
+ * settings, while this workspace-local agent keeps its tool set empty. Using
+ * `--gemini-dir` here would create a separate profile with a separate cached
+ * account, which is exactly the account mismatch this plugin avoids.
  *
  * `tools: []` is what keeps `agy` from executing its own shell/file/browser
  * tools; the model answers as a chat model and DSH remains the only agent loop.
- * @param geminiDir - plugin-owned Gemini directory.
+ * @param geminiDir - plugin-owned workspace directory.
  * @returns the agent definition path.
  */
 export function ensureAgentProfile(geminiDir) {
-  const folder = join(geminiDir, 'config', 'agents', AGENT_NAME)
+  const folder = join(geminiDir, '.agents', 'agents', AGENT_NAME)
   mkdirSync(folder, { recursive: true })
   const file = join(folder, 'agent.md')
   const content = `---
@@ -244,7 +249,7 @@ export async function loginWithCli(options) {
   ensureAgentProfile(geminiDir)
   const logFile = join(geminiDir, 'login.log')
   mkdirSync(dirname(logFile), { recursive: true })
-  const child = spawn(cliPath, ['acp', '--login', '--gemini-dir', geminiDir, '--log-file', logFile], {
+  const child = spawn(cliPath, ['acp', '--login', '--log-file', logFile], {
     cwd: geminiDir,
     env: {
       ...process.env,

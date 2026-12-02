@@ -30,7 +30,7 @@
 
 ## 说明与限制
 
-- ChatGPT / Claude 的令牌保存在 DSH 的凭据库中（记录键为 `dsh-subscription-channels/<渠道>`），不会写入配置文件或日志。Google Antigravity 不保存任何 Google token：官方 CLI 把登录令牌放在操作系统 keyring，插件只保存 `cliPath` 与私有 Gemini 配置目录。
+- ChatGPT / Claude 的令牌保存在 DSH 的凭据库中（记录键为 `dsh-subscription-channels/<渠道>`），不会写入配置文件或日志。Google Antigravity 不保存任何 Google token：官方 CLI 把登录令牌放在操作系统 keyring，插件只保存 `cliPath` 与插件工作目录（存放 `.agents/agents/dsh-chat`）。
 - Google Antigravity 通过官方 CLI 的 ACP 模式接入。插件启动 `agy acp`，并写入一个 `tools: []` 的 `dsh-chat` 辅助 agent，因此 Antigravity 模型只负责文本/图片回答，不会执行 DSH 的工具，也不会自行读写文件或跑命令；如果需要 Antigravity 自身的工具能力，应使用独立的 agent 工作流。
 - Claude 渠道仍使用 Claude Code 的 OAuth 客户端与非公开接口，属于非官方公开接口，上游随时可能调整；请自行评估账号风险。
 - 图片输入只在把模型输入类型勾选「图片」后转发；文件附件仍不转发。
