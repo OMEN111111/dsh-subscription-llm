@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
       submit: '提交',
       openLink: '打开登录页面',
       waitingLink: '等待浏览器完成授权…',
+      waitingCli: '正在连接官方 Antigravity CLI…',
       linked: '已登录',
       notLinked: '未登录',
       expired: '已过期',
@@ -119,6 +120,7 @@ window.__ModuleLoader__.load({
       submit: 'Submit',
       openLink: 'Open sign-in page',
       waitingLink: 'Waiting for the browser to finish…',
+      waitingCli: 'Connecting to the official Antigravity CLI…',
       linked: 'Signed in',
       notLinked: 'Not signed in',
       expired: 'Expired',
@@ -1076,7 +1078,11 @@ window.__ModuleLoader__.load({
             }
             setAttemptId(undefined)
             setBusy(false)
-            await onDone()
+            if (next.status === 'authorized') {
+              await onDone()
+              return
+            }
+            setError(next.error ?? (next.status === 'cancelled' ? t('cancelled') : t('failed')))
           } catch (failure) {
             if (stopped) return
             setError(String(failure.message ?? failure))
@@ -1163,7 +1169,7 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'sc-panel' },
             notices.length === 0 && busy
-              ? h('p', { className: 'sc-note' }, t('waitingLink'))
+              ? h('p', { className: 'sc-note' }, t(channelId === 'antigravity' ? 'waitingCli' : 'waitingLink'))
               : null,
             ...notices.map((notice, index) => h(
               'p',

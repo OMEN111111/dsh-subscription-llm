@@ -6,7 +6,7 @@
  * agent, and asks the CLI which models the signed-in account may use.
  */
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -94,10 +94,40 @@ function standardCliPaths() {
     const local = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
     paths.push(join(local, 'agy', 'bin', 'agy.exe'))
     paths.push(join(homedir(), 'AppData', 'Local', 'agy', 'bin', 'agy.exe'))
+    // Some distributions unpack the official binary beside the Antigravity app.
+    paths.push(join(local, 'Programs', 'antigravity', 'resources', 'bin', 'agy.exe'))
   } else {
     paths.push(join(homedir(), '.local', 'bin', 'agy'))
     paths.push('/usr/local/bin/agy')
     paths.push('/opt/homebrew/bin/agy')
+  }
+  return paths
+}
+
+/**
+ * Some local tool managers cache the official CLI under a versioned folder
+ * instead of installing it on PATH. Accept that layout as a last-resort
+ * discovery source without requiring it to exist.
+ * @returns candidate executable paths from local tool caches.
+ */
+function cachedCliPaths() {
+  if (process.platform !== 'win32') return []
+  const root = join(homedir(), '.t3', 'tools', 'antigravity-acp', 'win32-x64')
+  const paths = []
+  try {
+    const active = JSON.parse(readFileSync(join(root, 'active.json'), 'utf8'))
+    if (typeof active.releaseId === 'string' && active.releaseId.length > 0) {
+      paths.push(join(root, 'versions', active.releaseId, 'agy.exe'))
+    }
+  } catch (_noActiveRelease) {
+    /* fall through to the version folders */
+  }
+  try {
+    for (const version of readdirSync(join(root, 'versions'))) {
+      paths.push(join(root, 'versions', String(version), 'agy.exe'))
+    }
+  } catch (_noToolCache) {
+    /* no cache on this machine */
   }
   return paths
 }
@@ -137,6 +167,10 @@ export function resolveCli(config = {}) {
     if (executable !== undefined) return executable
   }
   for (const candidate of standardCliPaths()) {
+    const executable = executableFrom(candidate)
+    if (executable !== undefined) return executable
+  }
+  for (const candidate of cachedCliPaths()) {
     const executable = executableFrom(candidate)
     if (executable !== undefined) return executable
   }

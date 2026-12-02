@@ -136,6 +136,7 @@ npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs
 
 ## 版本
 
+- **v0.4.1**：修复添加 Antigravity 渠道时登录等待提示一闪即消失、错误不显示的问题；登录失败保留面板并显示错误；等待文案改为官方 CLI；增强本地工具缓存中的 `agy` 自动探测。
 - **v0.4.0**：Google Antigravity 渠道改用官方 Antigravity CLI（`agy acp`）的 ACP 模式；完全移除旧 OAuth client / client secret / Cloud Code 直连；新增 no-tools `dsh-chat` 辅助 agent、CLI 模型发现、ACP 流式文本/思考/图片与多轮会话支持；本机真实 CLI 验证通过。
 - **v0.3.3**：适配 DSH 0.2.2-rc.5（失败码与引擎范围），并验证加载、账号卡片与模型分组。
 - **v0.3.2**：修复流式响应误报 `STREAM_CLOSED`，完善失败/断流/取消区分与安全诊断日志。
