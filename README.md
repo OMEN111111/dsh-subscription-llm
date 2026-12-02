@@ -131,11 +131,13 @@ npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs
 
 - ChatGPT 渠道使用官方文档化的 Sign in with ChatGPT 与公开 Responses 接口；Google Antigravity 渠道使用官方 Antigravity CLI 的 ACP 模式（`agy acp`），插件不再接触 Antigravity OAuth client / client secret。Claude 渠道仍在调用 Claude Code 的 OAuth 客户端与非公开接口，可能随时调整，请自行评估账号风险。
 - Antigravity 通过 `tools: []` 的 no-tools 辅助 agent 接入：模型只负责文本/图片回答，不会执行 DSH 的工具；如果需要 Antigravity 自身的文件/命令/浏览器工具能力，应使用独立的 agent 工作流，而不是把它当作模型 provider。
+- Antigravity ACP 的 `systemPrompt.append` 对上送完整的 DSH 系统提示（含工具/MCP/策略文本）会触发上游 `RESOURCE_EXHAUSTED (429)`；插件只发送精简的通用系统提示，不转发完整系统提示正文。模型仍按用户消息回答。
 - 图片输入仅在把某模型的**输入类型**勾选「图片」后转发（ChatGPT / Claude / Antigravity 各自使用官方图片块）；文件附件仍不转发。
 - ChatGPT / Claude 的令牌与账号信息保存在本机 DSH 凭据库中；Antigravity 的登录令牌由官方 CLI 保存在操作系统 keyring 中，插件只保存 CLI 路径与配置目录。插件不向任何第三方服务器上报数据。
 
 ## 版本
 
+- **v0.4.8**：彻底定位并修复 Antigravity 429：完整 DSH 系统提示经 ACP `systemPrompt.append` 会触发上游 429；改为发送精简通用系统提示。
 - **v0.4.7**：Antigravity 授权 flow 升级为 `acp-default`，旧私有 profile 凭据需重新登录，确保卡片账号与实际默认 CLI profile 一致。
 - **v0.4.6**：Antigravity ACP 改用默认 `~/.gemini` 官方 CLI profile，helper agent 放入插件工作目录 `.agents/`，修复账号/profile 不一致导致的 429。
 - **v0.4.5**：ACP 模型目录以实际 `session/new` 配置为准，修复 session 重建与模型探测不一致；补充脱敏 429/QUOTA 诊断。

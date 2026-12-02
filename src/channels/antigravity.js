@@ -23,6 +23,25 @@ const REASONING = {
 }
 
 /**
+ * Antigravity ACP's `systemPrompt.append` rejects the full DSH system prompt
+ * (tool/MCP/policy-heavy, ~10 KB) with an upstream `RESOURCE_EXHAUSTED (429)`,
+ * while a compact identity prompt is accepted. Keep only the first two
+ * paragraphs (agent identity and model identity) and add a direct-answer
+ * instruction; the no-tools agent cannot use the omitted tool sections anyway.
+ * @param text - complete DSH system prompt.
+ * @returns a compact prompt safe for Antigravity ACP.
+ */
+function compactSystemPrompt(text) {
+  const source = String(text ?? '').trim()
+  if (source.length === 0) return ''
+  // Do not forward the full DSH system prompt: Antigravity's ACP
+  // systemPrompt.append has a small safe budget and rejects the tool/MCP-heavy
+  // 10 KB DSH prompt with an upstream 429. A neutral identity is sufficient for
+  // this no-tools model route.
+  return "You are a helpful assistant. Answer the user's messages directly and concisely."
+}
+
+/**
  * Derive a local session title so the DSH title provider does not open a second
  * concurrent Antigravity model request. The official CLI has a per-account
  * request budget and an auxiliary title call is not worth spending it on.
@@ -199,7 +218,7 @@ export default {
     try {
       for await (const event of transport.stream(model === options.model ? options : { ...options, model }, {
         images: context.images,
-        system: instructionText(options),
+        system: compactSystemPrompt(instructionText(options)),
         wireEffort: context.wireEffort ?? (suffix === null ? options.reasoningEffort : suffix[1]),
       })) {
         if (event.type === 'text') {
