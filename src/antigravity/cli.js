@@ -308,7 +308,8 @@ export async function loginWithCli(options) {
     } catch (_noLog) {
       /* the CLI may log elsewhere; the login itself succeeded */
     }
-    const email = /applyAuthResult:\s*email=([^\s,]+)/u.exec(log)?.[1]
+    const emailPattern = /(?:applyAuthResult:\s*email=|authenticated successfully as)\s*([^\s,]+)/u
+    const email = emailPattern.exec(log)?.[1] ?? emailPattern.exec(output)?.[1]
     return { email: typeof email === 'string' && email.length > 0 ? email : undefined, logFile }
   } finally {
     signal?.removeEventListener?.('abort', onAbort)

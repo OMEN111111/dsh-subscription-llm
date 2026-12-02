@@ -136,6 +136,7 @@ npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs
 
 ## 版本
 
+- **v0.4.4**：账号邮箱识别兼容官方 CLI 的两种登录日志格式，登录后更可靠地显示实际账号。
 - **v0.4.3**：Antigravity 登录改为官方 `agy acp --login`，强制 Google 账号选择并显示实际账号邮箱；ACP 调用账号身份可见可控。
 - **v0.4.2**：降低 Antigravity 429 风险——会话标题本地生成，不再额外发起 ACP 请求；同一账号的 ACP 模型轮次串行执行。
 - **v0.4.1**：修复添加 Antigravity 渠道时登录等待提示一闪即消失、错误不显示的问题；登录失败保留面板并显示错误；等待文案改为官方 CLI；增强本地工具缓存中的 `agy` 自动探测。

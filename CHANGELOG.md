@@ -1,5 +1,11 @@
 # 更新日志
 
+## 0.4.4
+
+### 修复
+
+- 账号邮箱识别同时兼容官方 CLI 的 `applyAuthResult: email=…` 与 `authenticated successfully as …` 两种日志格式，登录后更可靠地显示实际账号。
+
 ## 0.4.3
 
 ### 修复
