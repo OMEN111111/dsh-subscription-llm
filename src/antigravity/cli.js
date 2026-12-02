@@ -5,10 +5,11 @@
  * user's official CLI, keeps a private Gemini config directory for the helper
  * agent, and asks the CLI which models the signed-in account may use.
  */
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
@@ -227,6 +228,94 @@ You are a plain chat model used by DeepSeek Harness. Answer the user's messages 
     writeFileSync(file, content, 'utf8')
   }
   return file
+}
+
+/**
+ * Run the official CLI's terminal login flow. This is deliberately not the
+ * silent ACP `authenticate` method: `agy acp --login` always presents the
+ * Google account chooser and lets the human decide which account to use.
+ *
+ * @param options - CLI path, plugin profile, cancellation, and code prompt.
+ * @returns the signed-in e-mail when the CLI log names it.
+ */
+export async function loginWithCli(options) {
+  const { cliPath, geminiDir, signal, promptForCode } = options
+  if (typeof promptForCode !== 'function') throw new Error('loginWithCli needs a code prompt')
+  ensureAgentProfile(geminiDir)
+  const logFile = join(geminiDir, 'login.log')
+  mkdirSync(dirname(logFile), { recursive: true })
+  const child = spawn(cliPath, ['acp', '--login', '--gemini-dir', geminiDir, '--log-file', logFile], {
+    cwd: geminiDir,
+    env: {
+      ...process.env,
+      AGY_CLI_DISABLE_AUTO_UPDATE: 'true',
+      NO_COLOR: '1',
+    },
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+  })
+  let output = ''
+  let url
+  let urlResolve
+  let urlReject
+  const urlPromise = new Promise((resolve, reject) => {
+    urlResolve = resolve
+    urlReject = reject
+  })
+  const line = (value) => {
+    const text = String(value).trimEnd()
+    if (text.length === 0) return
+    output += `${text}\n`
+    if (url !== undefined) return
+    const match = /https:\/\/accounts\.google\.com\/\S+/u.exec(text)
+    if (match !== null) {
+      url = match[0]
+      urlResolve(url)
+    }
+  }
+  const outLines = createInterface({ input: child.stdout })
+  outLines.on('line', line)
+  const errLines = createInterface({ input: child.stderr })
+  errLines.on('line', line)
+  const exitPromise = new Promise((resolve, reject) => {
+    child.once('error', reject)
+    child.once('exit', (code, signalName) => resolve({ code: code ?? 1, signal: signalName }))
+  })
+  const onAbort = () => {
+    try { child.kill() } catch (_alreadyGone) { /* idempotent */ }
+    urlReject(new Error('Antigravity login was cancelled'))
+  }
+  if (signal?.aborted === true) onAbort()
+  else signal?.addEventListener?.('abort', onAbort, { once: true })
+  try {
+    const first = await Promise.race([
+      urlPromise,
+      exitPromise.then(result => {
+        throw new Error(`Antigravity login exited before a browser link was printed${output.trim().length > 0 ? `: ${output.trim().slice(-400)}` : ''}`)
+      }),
+    ])
+    if (typeof first !== 'string' || first.length === 0) throw new Error('Antigravity login did not print a browser link')
+    const code = await promptForCode(first)
+    const answer = String(code ?? '').trim()
+    if (answer.length === 0) throw new Error('Antigravity login was cancelled')
+    child.stdin.write(`${answer}\n`)
+    child.stdin.end()
+    const result = await exitPromise
+    if (result.code !== 0) throw new Error(`Antigravity login failed${output.trim().length > 0 ? `: ${output.trim().slice(-400)}` : ''}`)
+    let log = ''
+    try {
+      log = readFileSync(logFile, 'utf8')
+    } catch (_noLog) {
+      /* the CLI may log elsewhere; the login itself succeeded */
+    }
+    const email = /applyAuthResult:\s*email=([^\s,]+)/u.exec(log)?.[1]
+    return { email: typeof email === 'string' && email.length > 0 ? email : undefined, logFile }
+  } finally {
+    signal?.removeEventListener?.('abort', onAbort)
+    outLines.close()
+    errLines.close()
+    try { child.kill() } catch (_alreadyGone) { /* idempotent */ }
+  }
 }
 
 /**

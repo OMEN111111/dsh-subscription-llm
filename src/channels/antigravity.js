@@ -7,8 +7,9 @@
  */
 import { blockText, instructionText } from '../convert.js'
 import { message } from '../copy.js'
-import { locateCli, ensureAgentProfile, defaultGeminiDir, FALLBACK_MODELS, modelSpec } from '../antigravity/cli.js'
+import { locateCli, ensureAgentProfile, defaultGeminiDir, loginWithCli, FALLBACK_MODELS, modelSpec } from '../antigravity/cli.js'
 import { disposeTransports, finishReason, mapUsage, transportFor } from '../antigravity/acp.js'
+import { openBrowser } from '../oauth.js'
 
 /** Reasoning levels any model on this channel may declare. */
 const REASONING = {
@@ -33,6 +34,23 @@ function localTitle(options) {
   const source = messages.map(message => blockText(message.content)).find(text => text.trim().length > 0) ?? ''
   const firstLine = source.split(/\r?\n/u).map(line => line.trim()).find(line => line.length > 0) ?? 'New chat'
   return firstLine.replace(/\s+/gu, ' ').slice(0, 60)
+}
+
+/**
+ * Force Google's account chooser before the consent page. The official CLI
+ * prints a consent URL tied to its PKCE state; adding `select_account` keeps
+ * that state intact while letting the user choose which Google account to use.
+ * @param raw - URL printed by `agy acp --login`.
+ * @returns the URL to open.
+ */
+function withAccountChooser(raw) {
+  try {
+    const url = new URL(raw)
+    url.searchParams.set('prompt', 'select_account consent')
+    return url.href
+  } catch (_notAUrl) {
+    return raw
+  }
 }
 
 /** Turn one ACP error into a harness failure. */
@@ -73,14 +91,28 @@ export default {
     const geminiDir = defaultGeminiDir(config)
     ensureAgentProfile(geminiDir)
     interaction.notify({ message: message(config.lang, 'antigravityChecking') })
+    const login = await loginWithCli({
+      cliPath,
+      geminiDir,
+      signal,
+      promptForCode: async url => {
+        const browserUrl = withAccountChooser(url)
+        interaction.notify({ message: message(config.lang, 'openAntigravity'), url: browserUrl })
+        if (config.openBrowser !== false) openBrowser(browserUrl)
+        return await interaction.prompt({
+          kind: 'text',
+          message: message(config.lang, 'antigravityPastePrompt'),
+          placeholder: message(config.lang, 'antigravityCodePlaceholder'),
+        })
+      },
+    })
     const transport = transportFor({ cliPath, geminiDir })
+    let tierName
     try {
-      await transport.authenticate(signal)
-    } catch (error) {
-      const detail = String(error?.message ?? error)
-      if (error?.code === 'ABORTED') throw error
-      interaction.notify({ message: message(config.lang, 'antigravityLoginNeeded') })
-      throw new Error(detail)
+      const auth = await transport.authenticate(signal)
+      tierName = auth?._meta?.antigravity?.tier?.name
+    } catch (_tierUnavailable) {
+      /* the terminal login already succeeded */
     }
     try {
       const models = await transport.listModels(signal)
@@ -93,7 +125,7 @@ export default {
       flow: 'acp',
       clientId: 'antigravity-cli',
       accessToken: 'antigravity-cli',
-      account: 'Antigravity CLI',
+      account: login.email ?? tierName ?? 'Antigravity CLI',
       transport: 'acp',
       cliPath,
       geminiDir,

@@ -15,7 +15,7 @@
 1. 打开 **设置 → 模型**，在「添加模型提供商」下方点击 **第三方订阅渠道**。
 2. 在要使用的渠道上点击 **登录**：
    - ChatGPT / Claude：按卡片提示打开浏览器登录页（或粘贴授权码）。
-   - Google Antigravity：先安装官方 Antigravity CLI，并在终端运行一次 `agy` 或 `agy acp --login` 完成 Google 登录；卡片会通过 ACP `authenticate` 检查/复用官方登录状态。
+   - Google Antigravity：先安装官方 Antigravity CLI；卡片会启动 `agy acp --login`，打开 Google 账号选择/授权页，登录完成后显示实际账号邮箱（若 CLI 日志提供）。也可以在终端手动运行 `agy` 或 `agy acp --login`。
 3. 授权完成后该渠道显示为「已登录」，账号内的模型随即出现在输入框的模型选择器里。
 4. 不再使用时点 **退出登录**，本地保存的插件凭据会被删除，对应模型从选择器里消失。Antigravity 的官方 CLI 登录状态不会被退出，如需彻底退出请运行 `agy` 的 `/logout`。
 

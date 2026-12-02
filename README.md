@@ -16,7 +16,7 @@
 - **三种渠道**：ChatGPT 订阅（官方 Sign in with ChatGPT）、Claude 订阅（Pro / Max）、Google Antigravity（官方 Antigravity CLI / ACP）。
 - **账号即 provider**：一个账号一张卡片、一个胶囊体分组；默认显示登录账号名，可在卡片内重命名或恢复默认。
 - **检查更新**：设置页「第三方订阅渠道」底部可检查 GitHub 最新版本并一键更新（开发目录请用 git pull）。
-- **浏览器登录**：OAuth + PKCE；本机回环回调自动完成，回调端口被占用或无法回调时，可以在卡片里粘贴授权码 / 回调地址。
+- **登录方式**：ChatGPT / Claude 使用 OAuth + PKCE（本机回环回调自动完成，回调端口被占用或无法回调时可在卡片里粘贴授权码）；Google Antigravity 使用官方 `agy acp --login`，强制 Google 账号选择并显示实际账号邮箱。
 - **凭据安全**：令牌只写入 DSH 凭据库（记录键 `dsh-subscription-channels/<渠道>`），不写入配置文件、不打印到日志、不返回给浏览器；面板只显示账号邮箱与到期时间。
 - **自动续期**：访问令牌快过期时用刷新令牌换取新令牌；上游返回 401 时撤销对应模型并清掉失效记录。
 - **模型目录**：每个渠道内可查看/删除/恢复模型，删除后不再出现在输入框的模型选择器；「获取可用模型」把账号侧可用模型重新并入目录。
@@ -57,7 +57,7 @@ dsh plugin --profile <你的 profile 名> add github:OMEN111111/dsh-subscription
 2. 在需要的渠道上点 **登录**：
    - ChatGPT：浏览器打开 `auth.openai.com` 授权页；授权后会自动回到本机 1455 端口。
    - Claude：浏览器打开 `claude.ai` 授权页；回环 53692 端口，或按提示粘贴 `code#state`。
-   - Google Antigravity：先安装官方 Antigravity CLI（`agy`），首次在终端运行 `agy` 或 `agy acp --login` 完成 Google 登录；回到卡片点登录即可。
+   - Google Antigravity：先安装官方 Antigravity CLI（`agy`）；在卡片点登录后，插件会启动 `agy acp --login` 并打开 Google 账号选择/授权页，登录完成后显示实际账号邮箱（若 CLI 日志提供）。也可在终端手动完成同一流程。
 3. 授权成功后行内显示 **已登录 · 账号邮箱**，模型立刻可选。
 4. 不再使用时点 **退出登录**（需要再点一次「确认退出」）。
 
@@ -105,7 +105,7 @@ dsh plugin --profile <你的 profile 名> add github:OMEN111111/dsh-subscription
 Antigravity 渠道不再使用插件内置的 OAuth 客户端，也不再需要 client secret。它会启动本机的官方 Antigravity CLI（`agy acp`）并通过官方 CLI 的登录状态访问模型：
 
 1. 安装官方 CLI（Windows：`irm https://antigravity.google/cli/install.ps1 | iex`；macOS/Linux：`curl -fsSL https://antigravity.google/cli/install.sh | bash`）。Windows 默认位置是 `%LOCALAPPDATA%\agy\bin\agy.exe`。
-2. 在终端运行一次 `agy` 或 `agy acp --login` 完成 Google 登录；也可以在卡片里点登录，由 ACP `authenticate` 打开官方浏览器授权页。
+2. 在卡片点登录后，插件会启动 `agy acp --login`，打开 Google 账号选择/授权页并提示粘贴授权码；也可以在终端手动运行 `agy` 或 `agy acp --login`。登录完成后卡片显示实际账号邮箱（若 CLI 日志提供），便于确认使用了哪个账号。
 3. 插件会在 `antigravityGeminiDir` 写入一个 `tools: []` 的 `dsh-chat` 辅助 agent，确保 Antigravity 只回答问题，不自行执行文件、命令或浏览器工具。
 4. 如果 CLI 不在 PATH，请设置 `antigravityCliPath`（可执行文件或目录均可），或设置 `DSH_ANTIGRAVITY_CLI_PATH` / `AGY_PATH` 环境变量。
 
@@ -136,6 +136,7 @@ npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs
 
 ## 版本
 
+- **v0.4.3**：Antigravity 登录改为官方 `agy acp --login`，强制 Google 账号选择并显示实际账号邮箱；ACP 调用账号身份可见可控。
 - **v0.4.2**：降低 Antigravity 429 风险——会话标题本地生成，不再额外发起 ACP 请求；同一账号的 ACP 模型轮次串行执行。
 - **v0.4.1**：修复添加 Antigravity 渠道时登录等待提示一闪即消失、错误不显示的问题；登录失败保留面板并显示错误；等待文案改为官方 CLI；增强本地工具缓存中的 `agy` 自动探测。
 - **v0.4.0**：Google Antigravity 渠道改用官方 Antigravity CLI（`agy acp`）的 ACP 模式；完全移除旧 OAuth client / client secret / Cloud Code 直连；新增 no-tools `dsh-chat` 辅助 agent、CLI 模型发现、ACP 流式文本/思考/图片与多轮会话支持；本机真实 CLI 验证通过。

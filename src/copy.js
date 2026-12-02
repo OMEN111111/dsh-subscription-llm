@@ -4,6 +4,9 @@ const TABLE = {
   zh: {
     openChatgpt: '打开 ChatGPT 登录页完成授权。',
     openClaude: '打开 Claude 登录页完成授权。',
+    openAntigravity: '在浏览器中选择要使用的 Google 账号完成登录。',
+    antigravityPastePrompt: '在浏览器完成 Google 登录后，把授权码或回调地址粘贴到这里。',
+    antigravityCodePlaceholder: '授权码或回调地址',
     pastePrompt: '等待浏览器完成授权；如果浏览器无法回到本地端口，把回调地址粘贴到这里。',
     pastePromptClaude: '等待浏览器完成授权；如果 Claude 只给你一段授权码，粘贴到这里（code#state 亦可）。',
     pasteRetry: '（授权码不匹配，请重试）',
@@ -34,6 +37,9 @@ const TABLE = {
   en: {
     openChatgpt: 'Open the ChatGPT sign-in page to authorize DeepSeek Harness.',
     openClaude: 'Open the Claude sign-in page to authorize DeepSeek Harness.',
+    openAntigravity: 'Choose the Google account to use in the browser and finish signing in.',
+    antigravityPastePrompt: 'After signing in with Google in the browser, paste the authorization code or callback URL here.',
+    antigravityCodePlaceholder: 'Authorization code or callback URL',
     pastePrompt: 'Waiting for the browser sign-in. If it cannot return to localhost, paste the callback URL here.',
     pastePromptClaude: 'Waiting for the browser sign-in. If Claude only shows you a code, paste it here (code#state is fine).',
     pasteRetry: ' (the code did not match; try again)',
