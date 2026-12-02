@@ -119,7 +119,7 @@ Antigravity 渠道不再使用插件内置的 OAuth 客户端，也不再需要 
 
 ## 测试
 
-仓库带有 76 项单元/集成测试，覆盖三条线路的流解析与请求体构造、ACP 模型目录与用量映射、no-tools 辅助 agent、图片序列化、令牌轮换、路由同步、超时结算、目录覆盖与可见性、检测结果分类：
+仓库带有 77 项单元/集成测试，覆盖三条线路的流解析与请求体构造、ACP 模型目录与用量映射、no-tools 辅助 agent、会话标题本地生成、图片序列化、令牌轮换、路由同步、超时结算、目录覆盖与可见性、检测结果分类：
 
 ```bash
 npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs test/antigravity.test.mjs ...
@@ -136,6 +136,7 @@ npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs
 
 ## 版本
 
+- **v0.4.2**：降低 Antigravity 429 风险——会话标题本地生成，不再额外发起 ACP 请求；同一账号的 ACP 模型轮次串行执行。
 - **v0.4.1**：修复添加 Antigravity 渠道时登录等待提示一闪即消失、错误不显示的问题；登录失败保留面板并显示错误；等待文案改为官方 CLI；增强本地工具缓存中的 `agy` 自动探测。
 - **v0.4.0**：Google Antigravity 渠道改用官方 Antigravity CLI（`agy acp`）的 ACP 模式；完全移除旧 OAuth client / client secret / Cloud Code 直连；新增 no-tools `dsh-chat` 辅助 agent、CLI 模型发现、ACP 流式文本/思考/图片与多轮会话支持；本机真实 CLI 验证通过。
 - **v0.3.3**：适配 DSH 0.2.2-rc.5（失败码与引擎范围），并验证加载、账号卡片与模型分组。

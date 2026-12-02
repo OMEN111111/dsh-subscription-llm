@@ -439,6 +439,21 @@ export class AntigravityAcpTransport {
     })
     /** DSH session id -> ACP session state. */
     this.sessions = new Map()
+    /** Serializes model turns for the account; the CLI backend is rate-limited. */
+    this.lock = Promise.resolve()
+  }
+
+  /**
+   * Acquire the transport's single model-turn slot.
+   * @returns a release callback.
+   */
+  async acquire() {
+    let release
+    const next = new Promise((resolve) => { release = resolve })
+    const previous = this.lock
+    this.lock = previous.then(() => next)
+    await previous
+    return release
   }
 
   /** Authenticate through the official CLI's ACP method. */
@@ -457,6 +472,16 @@ export class AntigravityAcpTransport {
    * @param context - images, system prompt, wire effort, and model.
    */
   async *stream(options, context) {
+    const release = await this.acquire()
+    try {
+      yield* this.streamUnlocked(options, context)
+    } finally {
+      release()
+    }
+  }
+
+  /** Stream one request while the caller holds the transport lock. */
+  async *streamUnlocked(options, context) {
     const sessionKey = typeof options.sessionId === 'string' && options.sessionId.length > 0
       ? options.sessionId
       : `ephemeral:${randomUUID()}`

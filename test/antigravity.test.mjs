@@ -58,6 +58,20 @@ test('antigravity: no-effort models do not inherit an unrelated reasoning ladder
   assert.equal(antigravity.modelInfo('gemini-pro-orchestrator').reasoning.efforts.length, 0)
 })
 
+test('antigravity: session-title requests are answered locally without ACP', async () => {
+  const chunks = []
+  for await (const chunk of antigravity.stream({
+    provider: 'google-antigravity',
+    model: 'gemini-4-neon',
+    purpose: 'session-title',
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'Explain the deployment plan\nwith details' }] }],
+  }, {}, { config: {}, images: new Map() })) {
+    chunks.push(chunk)
+  }
+  assert.equal(chunks.filter(chunk => chunk.type === 'text-delta').map(chunk => chunk.text).join(''), 'Explain the deployment plan')
+  assert.deepEqual(chunks.at(-1).reason, { kind: 'stop' })
+})
+
 test('antigravity: ACP usage keeps cached reads separate from fresh input', () => {
   assert.deepEqual(mapUsage({
     inputTokens: 3108,

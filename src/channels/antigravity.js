@@ -5,7 +5,7 @@
  * the request stream. A private no-tools agent definition keeps the CLI from
  * running its own shell/file/browser tools, so DSH remains the agent loop.
  */
-import { instructionText } from '../convert.js'
+import { blockText, instructionText } from '../convert.js'
 import { message } from '../copy.js'
 import { locateCli, ensureAgentProfile, defaultGeminiDir, FALLBACK_MODELS, modelSpec } from '../antigravity/cli.js'
 import { disposeTransports, finishReason, mapUsage, transportFor } from '../antigravity/acp.js'
@@ -19,6 +19,20 @@ const REASONING = {
     { id: 'xhigh', name: 'Extra' },
   ],
   defaultEffort: 'high',
+}
+
+/**
+ * Derive a local session title so the DSH title provider does not open a second
+ * concurrent Antigravity model request. The official CLI has a per-account
+ * request budget and an auxiliary title call is not worth spending it on.
+ * @param options - title request.
+ * @returns a short title.
+ */
+function localTitle(options) {
+  const messages = Array.isArray(options.messages) ? options.messages : []
+  const source = messages.map(message => blockText(message.content)).find(text => text.trim().length > 0) ?? ''
+  const firstLine = source.split(/\r?\n/u).map(line => line.trim()).find(line => line.length > 0) ?? 'New chat'
+  return firstLine.replace(/\s+/gu, ' ').slice(0, 60)
 }
 
 /** Turn one ACP error into a harness failure. */
@@ -121,6 +135,17 @@ export default {
    * @param context - config, resolved images, and selected wire effort.
    */
   async *stream(options, credential, context) {
+    // DSH generates a session title through the same model route. Answer it
+    // locally: a second ACP session competes with the main turn for the
+    // account's limited request budget and can surface a 429.
+    if (options.purpose === 'session-title') {
+      const title = localTitle(options)
+      yield { type: 'block-start', index: 0, blockType: 'text' }
+      yield { type: 'text-delta', index: 0, text: title }
+      yield { type: 'block-end', index: 0, block: { type: 'text', text: title } }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+      return
+    }
     const transport = transportFor(credential)
     const requested = String(options.model ?? '')
     const suffix = /-(low|medium|high|xhigh)$/u.exec(requested)
