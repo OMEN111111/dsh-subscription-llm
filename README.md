@@ -136,6 +136,7 @@ npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs
 
 ## 版本
 
+- **v0.4.7**：Antigravity 授权 flow 升级为 `acp-default`，旧私有 profile 凭据需重新登录，确保卡片账号与实际默认 CLI profile 一致。
 - **v0.4.6**：Antigravity ACP 改用默认 `~/.gemini` 官方 CLI profile，helper agent 放入插件工作目录 `.agents/`，修复账号/profile 不一致导致的 429。
 - **v0.4.5**：ACP 模型目录以实际 `session/new` 配置为准，修复 session 重建与模型探测不一致；补充脱敏 429/QUOTA 诊断。
 - **v0.4.4**：账号邮箱识别兼容官方 CLI 的两种登录日志格式，登录后更可靠地显示实际账号。

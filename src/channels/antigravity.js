@@ -75,7 +75,9 @@ export default {
   route: 'google-antigravity',
   name: { zh: 'Google Antigravity', en: 'Google Antigravity' },
   authMethod: 'cli',
-  requiresFlow: 'acp',
+  // v0.4.6 moved to the default ~/.gemini CLI profile; old private-profile
+  // grants must re-authenticate so the card identity matches the process.
+  requiresFlow: 'acp-default',
   models: FALLBACK_MODELS,
 
   /** Reasoning levels any model on this channel may declare. */
@@ -129,7 +131,7 @@ export default {
       throw new Error(message(config.lang, 'antigravityCliFailed', { ERROR: String(error?.message ?? error) }))
     }
     return {
-      flow: 'acp',
+      flow: 'acp-default',
       clientId: 'antigravity-cli',
       accessToken: 'antigravity-cli',
       account: login.email ?? tierName ?? 'Antigravity CLI',

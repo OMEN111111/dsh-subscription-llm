@@ -202,7 +202,7 @@ test('an Antigravity ACP grant publishes the provider route', async () => {
   const host = makeHost({ withAuthorization: false })
   const service = new SubscriptionService(host.ctx, config)
   await writeLink(host.ctx, 'antigravity', {
-    flow: 'acp',
+    flow: 'acp-default',
     clientId: 'antigravity-cli',
     accessToken: 'antigravity-cli',
     account: 'Antigravity CLI',
