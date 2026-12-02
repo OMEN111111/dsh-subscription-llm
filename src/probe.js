@@ -34,6 +34,34 @@ export async function probeModel(request) {
       messages: [{ role: 'user', content: [{ type: 'text', text: 'ping' }] }],
       maxTokens: 16,
     }
+    // Agent-native channels expose their own stream; probe it the same way the
+    // adapter does instead of requiring an HTTP request builder.
+    if (typeof channel.stream === 'function') {
+      let sawContent = false
+      let failure
+      for await (const chunk of channel.stream({ ...options, signal: controller.signal }, credential, { config, images: new Map() })) {
+        if (chunk.type === 'text-delta' || chunk.type === 'reasoning-delta' || chunk.type === 'tool-call-delta') sawContent = true
+        if (chunk.type === 'finish') {
+          if (chunk.reason?.kind === 'error') failure = chunk.reason.failure
+          else if (chunk.reason?.kind === 'aborted') failure = { code: 'ABORTED', message: 'probe cancelled' }
+          break
+        }
+      }
+      const latencyMs = Date.now() - started
+      if (failure !== undefined) {
+        return {
+          ok: false,
+          latencyMs,
+          code: failure.code,
+          detail: failure.message,
+          reason: message(lang, reasonKeyForFailure(failure.code)),
+        }
+      }
+      if (!sawContent) {
+        return { ok: false, latencyMs, code: 'SERVER', detail: 'the provider returned no content', reason: message(lang, 'testRejected') }
+      }
+      return { ok: true, latencyMs, reason: message(lang, 'testOk') }
+    }
     const built = channel.buildRequest(options, credential, { config, images: new Map() })
     const response = await fetch(built.url, {
       method: 'POST',
@@ -108,6 +136,20 @@ async function firstStreamFailure(response) {
     return String(error?.message ?? error)
   }
   return seen === 0 ? 'the provider returned an empty stream' : undefined
+}
+
+/**
+ * Pick the catalog reason for one stream failure code.
+ * @param code - harness failure code.
+ * @returns a copy key.
+ */
+function reasonKeyForFailure(code) {
+  if (code === 'INVALID_CREDENTIAL') return 'testAuth'
+  if (code === 'QUOTA') return 'testQuota'
+  if (code === 'RATE_LIMIT') return 'testRate'
+  if (code === 'TRANSPORT') return 'testNetwork'
+  if (code === 'ABORTED') return 'testCancelled'
+  return 'testServer'
 }
 
 /**

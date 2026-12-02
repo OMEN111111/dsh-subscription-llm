@@ -1,8 +1,9 @@
 /**
  * Subscription channels — Host half.
  *
- * Mounts three browser sign-in flows (ChatGPT, Google Antigravity, Claude) and
- * the LLM routes their linked accounts serve. The Models-page entry lives in
+ * Mounts three subscription sign-in flows (ChatGPT, Google Antigravity via the
+ * official CLI/ACP, Claude) and the LLM routes their linked accounts serve. The
+ * Models-page entry lives in
  * the browser half (`client.js`); both halves talk over this plugin's own
  * `/api/dsh-subscription-channels` routes.
  *

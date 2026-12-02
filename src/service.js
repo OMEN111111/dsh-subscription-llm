@@ -209,7 +209,10 @@ export class SubscriptionService {
       const override = stored.overrides[model.id] !== null && typeof stored.overrides[model.id] === 'object' ? stored.overrides[model.id] : {}
       const info = channel.modelInfo?.(model.id)
       const template = info ?? model
-      const available = (info?.reasoning?.efforts ?? (Array.isArray(model.efforts) && model.efforts.length > 0 ? model.efforts : channel.reasoningEfforts) ?? []).map(effort => ({
+      const availableSource = info !== undefined
+        ? (info.reasoning?.efforts ?? [])
+        : (Array.isArray(model.efforts) ? model.efforts : channel.reasoningEfforts ?? [])
+      const available = availableSource.map(effort => ({
         id: effort.id,
         name: effort.name ?? effort.id,
         wire: typeof effort.wire === 'string' ? effort.wire : (channel.wireValue?.(effort.id) ?? effort.id),
@@ -648,7 +651,12 @@ export class SubscriptionService {
       this.ctx.effect(() => authorization.registerFlow({
         key: recordKey(channel.id),
         label: this.label(channel),
-        methods: [{ id: 'oauth', label: this.config.lang === 'en' ? 'Browser sign-in' : '浏览器登录' }],
+        methods: [{
+          id: 'oauth',
+          label: channel.authMethod === 'cli'
+            ? (this.config.lang === 'en' ? 'Official Antigravity CLI sign-in' : '官方 Antigravity CLI 登录')
+            : (this.config.lang === 'en' ? 'Browser sign-in' : '浏览器登录'),
+        }],
         run: async (session) => {
           const pendingKey = this.pendingKeys.get(channel.id)
           const previous = this.forceNewAccount.has(channel.id)
@@ -1183,7 +1191,7 @@ export class SubscriptionService {
     return this.state()
   }
 
-  /** Stop every running attempt; called when the plugin unloads. */
+  /** Stop every running attempt and agent transport; called when the plugin unloads. */
   dispose() {
     for (const attempt of this.attempts.values()) {
       attempt.cancelled = true
@@ -1192,6 +1200,7 @@ export class SubscriptionService {
     this.attempts.clear()
     this.active.clear()
     this.routes.clear()
+    for (const channel of CHANNELS) channel.dispose?.()
   }
 }
 

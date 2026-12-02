@@ -5,7 +5,6 @@ import assert from 'node:assert/strict'
 
 import chatgpt, { siwcAuthorizeUrl } from '../src/channels/chatgpt.js'
 import claude from '../src/channels/claude.js'
-import antigravity from '../src/channels/antigravity.js'
 
 /** Build a streaming Response whose body is the given SSE payloads. */
 function sseResponse(payloads) {
@@ -102,43 +101,6 @@ test('claude: an end_turn without content still finishes as stop', async () => {
   assert.deepEqual(chunks.at(-1).reason, { kind: 'stop' })
 })
 
-test('antigravity: wrapped Gemini frames map text, thoughts and function calls', async () => {
-  const chunks = await collect(antigravity.parseStream(sseResponse([
-    {
-      response: {
-        candidates: [{ content: { parts: [{ text: 'think', thought: true }, { text: 'answer' }] } }],
-        usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 4, totalTokenCount: 14, thoughtsTokenCount: 3 },
-      },
-    },
-    {
-      response: {
-        candidates: [{
-          content: { parts: [{ functionCall: { name: 'bash', args: { command: 'ls' }, id: 'call_1' } }] },
-          finishReason: 'STOP',
-        }],
-      },
-    },
-  ])))
-
-  const reasoning = chunks.find(chunk => chunk.type === 'block-end' && chunk.block.type === 'reasoning')
-  assert.equal(reasoning.block.text, 'think')
-  const text = chunks.find(chunk => chunk.type === 'block-end' && chunk.block.type === 'text')
-  assert.equal(text.block.text, 'answer')
-  const tool = chunks.find(chunk => chunk.type === 'block-end' && chunk.block.type === 'tool-call')
-  assert.deepEqual(tool.block, { type: 'tool-call', id: 'call_1', name: 'bash', arguments: '{"command":"ls"}' })
-  assert.deepEqual(chunks.at(-1).reason, { kind: 'tool-calls' })
-  assert.deepEqual(chunks.find(chunk => chunk.type === 'usage').usage, {
-    inputTokens: 10, outputTokens: 4, totalTokens: 14, reasoningTokens: 3,
-  })
-})
-
-test('antigravity: MAX_TOKENS becomes a max-tokens finish', async () => {
-  const chunks = await collect(antigravity.parseStream(sseResponse([
-    { response: { candidates: [{ content: { parts: [{ text: 'cut' }] }, finishReason: 'MAX_TOKENS' }] } },
-  ])))
-  assert.deepEqual(chunks.at(-1).reason, { kind: 'max-tokens' })
-})
-
 const credential = { flow: 'siwc', clientId: 'oaiapp_test', accessToken: 'token', refreshToken: 'refresh', expiresAt: Date.now() + 3_600_000, project: 'proj' }
 const config = { siwcAgentName: 'DeepSeek Harness' }
 
@@ -204,42 +166,6 @@ test('claude: request body carries the identity block, tools and tool results', 
   assert.deepEqual(results.content.map(block => block.type), ['tool_result', 'tool_result'])
 })
 
-test('antigravity: request body is wrapped and tools use upper-case schema types', () => {
-  const options = {
-    provider: 'google-antigravity',
-    model: 'gemini-4-argon-high',
-    system: 'Be brief.',
-    messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-    tools: [{
-      name: 'bash',
-      description: 'run',
-      parameters: { type: 'object', properties: { command: { type: 'string' }, args: { type: 'array', items: { type: 'string' } } } },
-    }],
-    reasoningEffort: 'medium',
-  }
-  const request = antigravity.buildRequest(options, credential, { config })
-  assert.match(request.url, /v1internal:streamGenerateContent\?alt=sse$/u)
-  assert.equal(request.body.project, 'proj')
-  assert.equal(request.body.model, 'gemini-4-argon-high')
-  assert.equal(request.body.requestType, 'agent')
-  assert.deepEqual(request.body.request.generationConfig.thinkingConfig, { includeThoughts: true, thinkingLevel: 'medium' })
-  const declarations = request.body.request.tools[0].functionDeclarations
-  assert.equal(declarations[0].parameters.type, 'OBJECT')
-  assert.equal(declarations[0].parameters.properties.args.type, 'ARRAY')
-  assert.deepEqual(declarations[0].parameters.properties.args.items, { type: 'STRING' })
-})
-
-
-
-test('antigravity: the missing-secret guidance names every configuration point', async () => {
-  const { message } = await import('../src/copy.js')
-  for (const lang of ['zh', 'en']) {
-    const text = message(lang, 'antigravityNeedsSecret')
-    assert.match(text, /googleClientSecret/u)
-    assert.match(text, /DSH_ANTIGRAVITY_CLIENT_SECRET/u)
-  }
-})
-
 const imageMessages = [
   {
     role: 'user',
@@ -269,13 +195,6 @@ test('claude: a user image becomes a base64 source block', () => {
   const user = request.body.messages[0]
   assert.deepEqual(user.content[1], { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } })
 })
-
-test('antigravity: a user image becomes an inlineData part', () => {
-  const request = antigravity.buildRequest({ provider: 'google-antigravity', model: 'gemini-4-argon-high', messages: imageMessages }, credential, imageContext)
-  const user = request.body.request.contents[0]
-  assert.deepEqual(user.parts[1], { inlineData: { mimeType: 'image/png', data: 'AAAA' } })
-})
-
 
 const siwcCredential = { flow: 'siwc', accessToken: 'siwc-token', refreshToken: 'siwc-refresh', clientId: 'oaiapp_example', expiresAt: Date.now() + 3_600_000 }
 

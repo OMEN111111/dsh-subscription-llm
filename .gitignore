@@ -1,8 +1,8 @@
 # Local-only material: isolated test home, logs, screenshots, scratch scripts.
 .agent/
 
-# Machine-local Antigravity OAuth client secret (see README); never published.
-src/antigravity-secret.local.js
+# Local backups of removed machine-specific files.
+.agent-backups/
 
 node_modules/
 *.log

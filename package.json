@@ -1,6 +1,6 @@
 {
   "name": "dsh-subscription-channels",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Sign in to existing ChatGPT, Google Antigravity and Claude subscription accounts and use their models in DeepSeek Harness.",
@@ -12,6 +12,8 @@
     "chatgpt",
     "claude",
     "antigravity",
+    "antigravity-cli",
+    "acp",
     "oauth"
   ],
   "homepage": "https://github.com/OMEN111111/dsh-subscription-llm#readme",
@@ -42,7 +44,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node --test test/wire.test.mjs test/service.test.mjs test/oidc.test.mjs test/login.test.mjs test/update.test.mjs test/stream.test.mjs"
+    "test": "node --test test/wire.test.mjs test/service.test.mjs test/antigravity.test.mjs test/oidc.test.mjs test/login.test.mjs test/update.test.mjs test/stream.test.mjs"
   },
   "dsh": {
     "bundle": {

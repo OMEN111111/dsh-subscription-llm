@@ -13,7 +13,7 @@
 ## 功能
 
 - **一个入口**：紧跟官方「添加模型提供商」之后，与「第三方模型提供商」「自定义模型 API」并列，不替换官方界面。
-- **三种渠道**：ChatGPT 订阅（官方 Sign in with ChatGPT）、Claude 订阅（Pro / Max）、Google Antigravity。
+- **三种渠道**：ChatGPT 订阅（官方 Sign in with ChatGPT）、Claude 订阅（Pro / Max）、Google Antigravity（官方 Antigravity CLI / ACP）。
 - **账号即 provider**：一个账号一张卡片、一个胶囊体分组；默认显示登录账号名，可在卡片内重命名或恢复默认。
 - **检查更新**：设置页「第三方订阅渠道」底部可检查 GitHub 最新版本并一键更新（开发目录请用 git pull）。
 - **浏览器登录**：OAuth + PKCE；本机回环回调自动完成，回调端口被占用或无法回调时，可以在卡片里粘贴授权码 / 回调地址。
@@ -22,7 +22,7 @@
 - **模型目录**：每个渠道内可查看/删除/恢复模型，删除后不再出现在输入框的模型选择器；「获取可用模型」把账号侧可用模型重新并入目录。
 - **逐模型检测**：勾选模型即可发起一次最小真实请求，返回「可用 + 延迟」或失败原因（授权失效、额度用尽、限流、模型不可用、上游异常、超时、网络错误）。
 - **逐模型自定义**：上下文窗口、最大输出 token 数、推理等级、输入类型（文本/图片）都可单独覆盖，交互与 DSH 自带「自定义模型 API」面板一致。
-- **可覆盖参数**：OAuth 客户端参数、Cloud Code 主机、无头环境等都可以在插件配置里改。
+- **可覆盖参数**：Antigravity CLI 路径、插件专用 Gemini 配置目录、登录超时等都可以在插件配置里改。
 
 ## 安装
 
@@ -57,7 +57,7 @@ dsh plugin --profile <你的 profile 名> add github:OMEN111111/dsh-subscription
 2. 在需要的渠道上点 **登录**：
    - ChatGPT：浏览器打开 `auth.openai.com` 授权页；授权后会自动回到本机 1455 端口。
    - Claude：浏览器打开 `claude.ai` 授权页；回环 53692 端口，或按提示粘贴 `code#state`。
-   - Google Antigravity：浏览器打开 Google 授权页；回环 51121 端口。若端口被 Antigravity 客户端占用，先退出它。
+   - Google Antigravity：先安装官方 Antigravity CLI（`agy`），首次在终端运行 `agy` 或 `agy acp --login` 完成 Google 登录；回到卡片点登录即可。
 3. 授权成功后行内显示 **已登录 · 账号邮箱**，模型立刻可选。
 4. 不再使用时点 **退出登录**（需要再点一次「确认退出」）。
 
@@ -80,7 +80,7 @@ dsh plugin --profile <你的 profile 名> add github:OMEN111111/dsh-subscription
 | --- | --- | --- | --- | --- |
 | ChatGPT 订阅 | `chatgpt-sub` | 官方 Sign in with ChatGPT（动态注册 + PKCE，回环 127.0.0.1:1455 / 粘贴） | `https://api.openai.com/v1/responses`（`store:false` / `stream:true`） | 账号内 `/v1/models` 返回的模型；静态表仅作离线兜底 |
 | Claude 订阅 | `claude-sub` | OAuth（PKCE，回环 53692 / 粘贴 `code#state`） | Anthropic Messages | Claude Opus 5.5 / Sonnet 5.5 / Opus 5 / Sonnet 5 / Opus 4.8 / Sonnet 4.6 / Haiku 4.5 |
-| Google Antigravity | `google-antigravity` | Google OAuth（PKCE，回环 51121 / 粘贴） | Cloud Code Assist `v1internal:streamGenerateContent` | Gemini 4 Argon、Gemini 3.8 Flash（low/medium/high）、Gemini 3 Pro、Claude Opus/Sonnet 5.5、GPT-OSS 120B；账号登录后会尝试用 `fetchAvailableModels` 覆盖为账号真实可用的目录 |
+| Google Antigravity | `google-antigravity` | 官方 Antigravity CLI（`agy acp`，复用 OS keyring；首次 `agy` / `agy acp --login`） | 官方 ACP（本地 `agy acp` 子进程） | 以 `agy models` 返回的账号模型目录为准（本机当前 20 个：Gemini 4 Neon/Carbon/Hydrogen、Orchestrator、Claude Opus/Sonnet 5.5） |
 
 模型目录与账号等级相关，登录后以账号实际返回为准。
 
@@ -95,61 +95,48 @@ dsh plugin --profile <你的 profile 名> add github:OMEN111111/dsh-subscription
     lang: zh                       # 提供商显示名与提示语言：zh / en
     siwcAgentName: DeepSeek Harness # 官方授权页展示的应用名
     openBrowser: true              # 无头环境设为 false，改为手动打开卡片里的链接
-    antigravityHost: https://daily-cloudcode-pa.googleapis.com
-    googleClientId: <override>     # Google 轮换 OAuth 客户端时覆盖
-    googleClientSecret: <必填>      # Antigravity 登录所需的 OAuth 客户端密钥，见下节
+    antigravityCliPath: ''          # 可选：官方 agy 可执行文件或所在目录；默认自动探测
+    antigravityGeminiDir: ''        # 可选：插件专用 Gemini/agent 配置目录；默认 <DSH_HOME>/subscription-channels/antigravity-cli
     loginTimeoutMs: 600000
 ```
 
-### Antigravity 的客户端密钥
+### Antigravity 的官方 CLI
 
-Google Antigravity 的登录使用 Antigravity 客户端自己的 OAuth 客户端，其 **client secret 不由本仓库分发**（它是该客户端的 installed-app 密钥，且仓库的密钥扫描会拒绝发布）。使用 Antigravity 渠道前，任选一种方式提供：
+Antigravity 渠道不再使用插件内置的 OAuth 客户端，也不再需要 client secret。它会启动本机的官方 Antigravity CLI（`agy acp`）并通过官方 CLI 的登录状态访问模型：
 
-```bash
-# 方式一：环境变量（对 DSH 进程生效）
-setx DSH_ANTIGRAVITY_CLIENT_SECRET "<the antigravity client secret>"
-```
+1. 安装官方 CLI（Windows：`irm https://antigravity.google/cli/install.ps1 | iex`；macOS/Linux：`curl -fsSL https://antigravity.google/cli/install.sh | bash`）。Windows 默认位置是 `%LOCALAPPDATA%\agy\bin\agy.exe`。
+2. 在终端运行一次 `agy` 或 `agy acp --login` 完成 Google 登录；也可以在卡片里点登录，由 ACP `authenticate` 打开官方浏览器授权页。
+3. 插件会在 `antigravityGeminiDir` 写入一个 `tools: []` 的 `dsh-chat` 辅助 agent，确保 Antigravity 只回答问题，不自行执行文件、命令或浏览器工具。
+4. 如果 CLI 不在 PATH，请设置 `antigravityCliPath`（可执行文件或目录均可），或设置 `DSH_ANTIGRAVITY_CLI_PATH` / `AGY_PATH` 环境变量。
 
-```js
-// 方式零（仅本机）：仓库已 gitignore 的 src/antigravity-secret.local.js
-export const CLIENT_SECRET = '<the antigravity client secret>'
-```
-
-```yaml
-# 方式二：插件配置
-- id: subscription-channels
-  name: 'dsh-subscription-channels'
-  config:
-    googleClientSecret: '<the antigravity client secret>'
-```
-
-同一个值在任何公开的 Antigravity 逆向实现里都能找到，例如社区项目 [`NoeFabris/opencode-antigravity-auth`](https://github.com/NoeFabris/opencode-antigravity-auth) 的 `src/constants.ts`。缺少该值时，卡片会在打开浏览器前直接给出提示，不会发起无效授权。ChatGPT 与 Claude 渠道无需任何额外配置。
+官方 CLI 会在后台更新自身；插件启动 `agy` 时会设置 `AGY_CLI_DISABLE_AUTO_UPDATE=true`，避免更新与请求并发。缺少 CLI 时，卡片会直接提示安装方式。ChatGPT 与 Claude 渠道无需任何额外配置。
 
 ## 工作原理
 
-- **Host 半**（[index.js](index.js)、[src/](src)）：注册三条 `ctx.authorization` 登录流程；用 `ctx.credentials` 存取授权；按渠道注册 LLM adapter（[src/adapter.js](src/adapter.js)），实现 `providerInfo / listModels / resolveModel / stream`；把请求翻译成各家线路协议（[src/channels/](src/channels)）。
+- **Host 半**（[index.js](index.js)、[src/](src)）：注册三条 `ctx.authorization` 登录流程；用 `ctx.credentials` 存取授权；按渠道注册 LLM adapter（[src/adapter.js](src/adapter.js)），实现 `providerInfo / listModels / resolveModel / stream`；ChatGPT / Claude 走 HTTP 线路，Antigravity 通过本地 ACP 客户端连接官方 `agy acp` 子进程（[src/antigravity/acp.js](src/antigravity/acp.js)）。
 - **浏览器半**（[client.js](client.js)）：注册到官方槽位 `settings.models.footer`，用插件自己的 `/api/dsh-subscription-channels/*` 精确路由与 Host 通信；这些路由只对 owner principal 开放，浏览器拿不到令牌。
 - **状态同步**：凭据库激活、记录变化、登录/退出都会重新同步路由注册，因此外部写入的登录态也能被识别。
 
 ## 测试
 
-仓库带有 71 项单元/集成测试，覆盖三条线路的流解析与请求体构造、图片序列化、令牌轮换、路由同步、超时结算、目录覆盖与可见性、检测结果分类：
+仓库带有 76 项单元/集成测试，覆盖三条线路的流解析与请求体构造、ACP 模型目录与用量映射、no-tools 辅助 agent、图片序列化、令牌轮换、路由同步、超时结算、目录覆盖与可见性、检测结果分类：
 
 ```bash
-npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs
+npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs test/antigravity.test.mjs ...
 ```
 
-开发时另外在**隔离的 DSH 环境**（独立 `DSH_HOME`、`web` 模板 profile、独立端口）里验证过：插件启动、`/api/.../state`、错误分支、设置页卡片、登录面板、取消与退出登录、模型选择器出现「ChatGPT 订阅」分组。真实账号的 OAuth 授权与真实模型调用需要账号本人在浏览器完成，未包含在自动化验证里。
+开发时另外在**隔离的 DSH 环境**（独立 `DSH_HOME`、`web` 模板 profile、独立端口）里验证过：插件启动、`/api/.../state`、错误分支、设置页卡片、登录面板、取消与退出登录、模型选择器出现「ChatGPT 订阅」分组。本轮 Antigravity 官方 CLI 已用真实账号完成 ACP 登录检测、文本流、图片输入与多轮会话验证；ChatGPT / Claude 的真实 OAuth 授权仍需账号本人完成。
 
 ## 已知限制与风险
 
-- ChatGPT 渠道使用官方文档化的 Sign in with ChatGPT 与公开 Responses 接口；Claude 与 Antigravity 渠道仍在调用各自客户端使用的非公开接口（Claude Code 的 OAuth 客户端、Antigravity 的 Cloud Code Assist）。后者可能随时调整，届时需要更新本插件或通过配置覆盖参数；这也是它们不符合各家公开发布规范的地方，请自行评估账号风险。
-- Claude 与 Antigravity 渠道要求携带对应客户端的标识头（`user-agent: claude-cli/…`、Antigravity Hub UA），请求因此会声明为对应客户端。
-- 图片输入仅在把某模型的**输入类型**勾选「图片」后转发（ChatGPT / Claude / Antigravity 各自使用官方的图片块）；文件附件仍不转发。
-- 令牌与账号信息保存在本机 DSH 凭据库中；插件不向任何第三方服务器上报数据，唯一的出站请求是各渠道自己的 OAuth / 模型接口。
+- ChatGPT 渠道使用官方文档化的 Sign in with ChatGPT 与公开 Responses 接口；Google Antigravity 渠道使用官方 Antigravity CLI 的 ACP 模式（`agy acp`），插件不再接触 Antigravity OAuth client / client secret。Claude 渠道仍在调用 Claude Code 的 OAuth 客户端与非公开接口，可能随时调整，请自行评估账号风险。
+- Antigravity 通过 `tools: []` 的 no-tools 辅助 agent 接入：模型只负责文本/图片回答，不会执行 DSH 的工具；如果需要 Antigravity 自身的文件/命令/浏览器工具能力，应使用独立的 agent 工作流，而不是把它当作模型 provider。
+- 图片输入仅在把某模型的**输入类型**勾选「图片」后转发（ChatGPT / Claude / Antigravity 各自使用官方图片块）；文件附件仍不转发。
+- ChatGPT / Claude 的令牌与账号信息保存在本机 DSH 凭据库中；Antigravity 的登录令牌由官方 CLI 保存在操作系统 keyring 中，插件只保存 CLI 路径与配置目录。插件不向任何第三方服务器上报数据。
 
 ## 版本
 
+- **v0.4.0**：Google Antigravity 渠道改用官方 Antigravity CLI（`agy acp`）的 ACP 模式；完全移除旧 OAuth client / client secret / Cloud Code 直连；新增 no-tools `dsh-chat` 辅助 agent、CLI 模型发现、ACP 流式文本/思考/图片与多轮会话支持；本机真实 CLI 验证通过。
 - **v0.3.3**：适配 DSH 0.2.2-rc.5（失败码与引擎范围），并验证加载、账号卡片与模型分组。
 - **v0.3.2**：修复流式响应误报 `STREAM_CLOSED`，完善失败/断流/取消区分与安全诊断日志。
 - **v0.3.1**：开发目录的「立即更新」改用 git pull --ff-only，并展示失败原因。
@@ -174,7 +161,7 @@ npm test        # 等价于 node --test test/wire.test.mjs test/service.test.mjs
 
 ---
 
-**English**: A DeepSeek Harness plugin that adds a *subscription channels* entry to Settings → Models, letting you sign in to existing ChatGPT, Google Antigravity, or Claude subscriptions (OAuth + PKCE, credentials in the local DSH store) and use their models directly. Unofficial upstream endpoints; text and tool calls only; MIT licensed.
+**English**: A DeepSeek Harness plugin that adds a *subscription channels* entry to Settings → Models, letting you sign in to existing ChatGPT, Google Antigravity, or Claude subscriptions and use their models directly. Google Antigravity runs through the official Antigravity CLI over ACP (`agy acp`); ChatGPT uses Sign in with ChatGPT; Claude remains an unofficial Claude Code endpoint. MIT licensed.
 
 
 

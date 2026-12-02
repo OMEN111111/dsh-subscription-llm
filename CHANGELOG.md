@@ -1,5 +1,22 @@
 # 更新日志
 
+## 0.4.0
+
+### 变更
+
+- **Google Antigravity 渠道改用官方 Antigravity CLI（`agy acp`）的 ACP 模式**：插件不再使用 Antigravity 客户端的 OAuth client / client secret，不再直接调用 Cloud Code Assist `v1internal` 私有接口，也不再携带伪造的 Antigravity Hub UA。
+- **完全移除旧 OAuth 反编译路径**：删除 `googleClientId` / `googleClientSecret` / `antigravityHost` 配置与相关登录、刷新、Cloud Code 项目开通代码。
+- 新增 `src/antigravity/cli.js`：定位官方 `agy`、维护插件专用 `antigravityGeminiDir`、写入 `tools: []` 的 `dsh-chat` 辅助 agent、解析 `agy models` 模型目录。
+- 新增 `src/antigravity/acp.js`：ACP v1 客户端、进程管理、session 映射、系统提示注入、文本/思考/图片流、usage 与 stopReason 映射。
+- 模型目录改为账号真实目录（`agy models` / ACP `availableModels`）；支持模型切换、思考等级（low/medium/high/xhigh）、图片输入与多轮会话。
+- 登录改为官方 CLI 登录：ACP `authenticate` 复用操作系统 keyring；首次可用 `agy` 或 `agy acp --login` 完成浏览器授权；CLI 路径可通过 `antigravityCliPath` 覆盖。
+- 启动 `agy` 时设置 `AGY_CLI_DISABLE_AUTO_UPDATE=true`，避免 CLI 自更新与请求并发。
+
+### 说明
+
+- Antigravity 通过 no-tools 辅助 agent 接入，模型只负责文本/图片回答，不会执行 DSH 工具；需要 Antigravity 自身文件/命令/浏览器工具能力时应使用独立的 agent 工作流。
+- 新增 Antigravity 单元测试（模型目录、ACP 用量/停止原因、no-tools 辅助 agent），并完成本机真实 CLI 的登录检测、ACP 文本流、图片与多轮会话验证。
+
 ## 0.3.3
 
 ### 适配

@@ -7,15 +7,17 @@
 | 渠道 | 登录方式 | 使用的能力 |
 | --- | --- | --- |
 | ChatGPT 订阅 | 官方 Sign in with ChatGPT（动态注册 + PKCE） | 账号内 `visibility: list` 的模型；计划额度由授权页决定 |
-| Google Antigravity | 浏览器 OAuth（PKCE，回环回调或粘贴授权码） | Antigravity 账号内的模型 |
+| Google Antigravity | 官方 Antigravity CLI（`agy acp`，复用操作系统 keyring；首次 `agy` / `agy acp --login`） | Antigravity 账号内的模型 |
 | Claude 订阅（Pro / Max） | 浏览器 OAuth（PKCE）或粘贴授权码 | 账号内的 Claude 系列模型 |
 
 ## 使用步骤
 
 1. 打开 **设置 → 模型**，在「添加模型提供商」下方点击 **第三方订阅渠道**。
-2. 在要使用的渠道上点击 **登录**；插件会打开浏览器登录页（或给出一段可粘贴的授权码输入框）。
+2. 在要使用的渠道上点击 **登录**：
+   - ChatGPT / Claude：按卡片提示打开浏览器登录页（或粘贴授权码）。
+   - Google Antigravity：先安装官方 Antigravity CLI，并在终端运行一次 `agy` 或 `agy acp --login` 完成 Google 登录；卡片会通过 ACP `authenticate` 检查/复用官方登录状态。
 3. 授权完成后该渠道显示为「已登录」，账号内的模型随即出现在输入框的模型选择器里。
-4. 不再使用时点 **退出登录**，本地保存的令牌会被删除，对应模型从选择器里消失。
+4. 不再使用时点 **退出登录**，本地保存的插件凭据会被删除，对应模型从选择器里消失。Antigravity 的官方 CLI 登录状态不会被退出，如需彻底退出请运行 `agy` 的 `/logout`。
 
 ## 模型目录与检测
 
@@ -28,13 +30,8 @@
 
 ## 说明与限制
 
-- 令牌保存在 DSH 的凭据库中（记录键为 `dsh-subscription-channels/<渠道>`），不会写入配置文件或日志；刷新令牌会在过期前自动换取新的访问令牌。
-- 三个渠道使用的都是各订阅产品自身客户端所用的 OAuth 客户端参数与接口，属于非官方公开接口，上游随时可能调整；参数可在插件配置里覆盖。
-- Google Antigravity 的 OAuth client secret 不在本插件里分发，需通过 googleClientSecret 配置或 DSH_ANTIGRAVITY_CLIENT_SECRET 环境变量提供，详见仓库 README。
+- ChatGPT / Claude 的令牌保存在 DSH 的凭据库中（记录键为 `dsh-subscription-channels/<渠道>`），不会写入配置文件或日志。Google Antigravity 不保存任何 Google token：官方 CLI 把登录令牌放在操作系统 keyring，插件只保存 `cliPath` 与私有 Gemini 配置目录。
+- Google Antigravity 通过官方 CLI 的 ACP 模式接入。插件启动 `agy acp`，并写入一个 `tools: []` 的 `dsh-chat` 辅助 agent，因此 Antigravity 模型只负责文本/图片回答，不会执行 DSH 的工具，也不会自行读写文件或跑命令；如果需要 Antigravity 自身的工具能力，应使用独立的 agent 工作流。
+- Claude 渠道仍使用 Claude Code 的 OAuth 客户端与非公开接口，属于非官方公开接口，上游随时可能调整；请自行评估账号风险。
 - 图片输入只在把模型输入类型勾选「图片」后转发；文件附件仍不转发。
-- 登录需要本机浏览器；如果在无图形界面的环境里使用，请选择「粘贴授权码」方式。
-
-
-
-
-
+- Antigravity 的模型目录以 `agy models` / ACP `availableModels` 为准；不同账号等级看到的内容可能不同。

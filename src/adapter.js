@@ -34,6 +34,18 @@ export function providerFailure(status, body) {
 }
 
 /**
+ * Turn a code-bearing transport error into a harness failure.
+ * @param error - thrown value.
+ * @returns the failure object.
+ */
+function failureOfThrown(error) {
+  const known = new Set(['INVALID_CREDENTIAL', 'RATE_LIMIT', 'QUOTA', 'SERVER', 'STREAM_CLOSED', 'TRANSPORT', 'ABORTED'])
+  const raw = String(error?.code ?? '')
+  const code = raw === 'TIMEOUT' ? 'TRANSPORT' : known.has(raw) ? raw : 'SERVER'
+  return { message: String(error?.message ?? error), code }
+}
+
+/**
  * Whether an error means the transport closed under us rather than the
  * provider rejecting the request.
  * @param error - thrown value.
@@ -180,6 +192,41 @@ export class SubscriptionAdapter {
       images = await this.service.imagesFor(instance, options, options.signal)
     } catch (_imagesUnavailable) {
       images = new Map()
+    }
+    // Agent-native channels (the official Antigravity ACP server) replace the
+    // HTTP request/stream pair with their own transport.
+    if (typeof channel.stream === 'function') {
+      let finished = false
+      try {
+        for await (const chunk of channel.stream(options, credential, {
+          ...this.service.requestContext(channel),
+          images,
+          wireEffort: this.service.effortWire(instance, options.model, options.reasoningEffort),
+        })) {
+          if (finished) break
+          if (chunk.type === 'finish') {
+            finished = true
+            if (chunk.reason?.kind === 'error' && chunk.reason.failure?.code === INVALID_CREDENTIAL) {
+              await this.service.invalidate(instance)
+            }
+          }
+          yield chunk
+        }
+      } catch (error) {
+        if (finished) return
+        if (options.signal?.aborted === true || error?.name === 'AbortError') {
+          const reason = options.signal?.reason
+          const text = reason instanceof Error ? reason.message : typeof reason === 'string' ? reason : 'aborted'
+          yield { type: 'finish', reason: { kind: 'aborted', failure: { message: text, code: 'ABORTED' } } }
+          return
+        }
+        yield { type: 'finish', reason: { kind: 'error', failure: failureOfThrown(error) } }
+        return
+      }
+      if (!finished) {
+        yield { type: 'finish', reason: { kind: 'error', failure: { message: 'stream ended without a stop reason', code: STREAM_CLOSED } } }
+      }
+      return
     }
     let response
     try {

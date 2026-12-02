@@ -198,6 +198,27 @@ test('a completed sign-in stores the grant and publishes the route', async () =>
   service.dispose()
 })
 
+test('an Antigravity ACP grant publishes the provider route', async () => {
+  const host = makeHost({ withAuthorization: false })
+  const service = new SubscriptionService(host.ctx, config)
+  await writeLink(host.ctx, 'antigravity', {
+    flow: 'acp',
+    clientId: 'antigravity-cli',
+    accessToken: 'antigravity-cli',
+    account: 'Antigravity CLI',
+    transport: 'acp',
+    cliPath: join(tmpdir(), 'missing-agy', 'agy.exe'),
+    geminiDir: join(tmpdir(), 'missing-antigravity-profile'),
+  })
+  await service.syncRoutes()
+  assert.ok(host.adapters.has('google-antigravity'))
+  const state = await service.state()
+  const channel = state.channels.find(entry => entry.channelId === 'antigravity')
+  assert.equal(channel.linked, true)
+  assert.equal(channel.account, 'Antigravity CLI')
+  service.dispose()
+})
+
 test('a failing channel marks the attempt failed and stores nothing', async () => {
   const host = makeHost({ withAuthorization: false })
   const service = new SubscriptionService(host.ctx, config)
